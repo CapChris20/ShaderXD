@@ -25,10 +25,10 @@ const CAPTION_LENGTH = 400
 
 // ===== HELPER FUNCTIONS =====
 
-function toCard(entry: ShaderIndexEntry, tier: Tier): HostedCard {
+function toCard(entry: ShaderIndexEntry, tier: Tier, block: number): HostedCard {
   const { id, title, author, license, likes, passType, externalInputs, tags, captions } = entry
   const caption = (captions.detailed || captions.instruction || entry.description).slice(0, CAPTION_LENGTH)
-  return { id, title, author, license, likes, passType, externalInputs, tags, caption, tier }
+  return { id, title, author, license, likes, passType, externalInputs, tags, caption, tier, block }
 }
 
 /** One record per line keeps the files readable. */
@@ -60,15 +60,16 @@ function writeCurator(tier: Tier, shaders: ShaderIndexEntry[], page: string) {
 
   // 2. Write cards for searching and code in blocks.
   const cardFiles: string[] = []
-  for (const group of inGroups(shaders, CARDS_PER_FILE)) {
+  const cards = shaders.map((entry, index) => toCard(entry, tier, Math.floor(index / SHADERS_PER_BLOCK)))
+  for (const group of inGroups(cards, CARDS_PER_FILE)) {
     cardFiles.push(`cards-${cardFiles.length}.json`)
-    writeRecords(folder, cardFiles.at(-1)!, group.map((entry) => toCard(entry, tier)))
+    writeRecords(folder, cardFiles.at(-1)!, group)
   }
   let blockNumber = 0
   for (const group of inGroups(shaders, SHADERS_PER_BLOCK)) {
     writeRecords(folder, `code-${String(blockNumber++).padStart(2, '0')}.json`, group.map((entry) => loadFullShader(entry, CODE_FILE)))
   }
-  const manifest: HostedManifest = { cardFiles, shadersPerBlock: SHADERS_PER_BLOCK }
+  const manifest: HostedManifest = { cardFiles }
   writeFileSync(path.join(folder, 'library/manifest.json'), JSON.stringify(manifest))
 
   // 3. Paid shaders use no stock textures, so only the free curator needs them.

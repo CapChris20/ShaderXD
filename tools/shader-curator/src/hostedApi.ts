@@ -22,14 +22,12 @@ const PICKS_KEY = TIER === 'paid' ? 'shaderxd-picks-paid' : 'shaderxd-picks'
 const BLOCKS_IN_MEMORY = 60
 
 /** Written by scripts/build-hosted-curator.ts. */
-export type HostedCard = Pick<ShaderIndexEntry, 'id' | 'title' | 'author' | 'license' | 'likes' | 'passType' | 'externalInputs' | 'tags'> & { caption: string; tier: Tier }
-export type HostedManifest = { cardFiles: string[]; shadersPerBlock: number }
+export type HostedCard = Pick<ShaderIndexEntry, 'id' | 'title' | 'author' | 'license' | 'likes' | 'passType' | 'externalInputs' | 'tags'> & { caption: string; tier: Tier; /** Number of the code file that holds it. */ block: number }
+export type HostedManifest = { cardFiles: string[] }
 type HostedShader = SearchableShader & { card: HostedCard }
 
 const blocks = new Map<string, Promise<FullShader[]>>()
-const positions = new Map<string, number>()
-let shadersPerBlock = 1
-let shownIds = new Set<string>()
+const blockOf = new Map<string, number>()
 let library: Promise<HostedShader[]> | null = null
 const decisions = readPicks()
 
@@ -65,14 +63,10 @@ function toSearchable(card: HostedCard): HostedShader {
 
 async function loadLibrary() {
   const manifest = await readFile<HostedManifest>('library/manifest.json')
-  shadersPerBlock = manifest.shadersPerBlock
   const files = await Promise.all(manifest.cardFiles.map((file) => readFile<HostedCard[]>(`library/${file}`)))
   const shaders = files.flat().map(toSearchable)
-  shaders.forEach((shader, index) => positions.set(shader.card.id, index))
-  // Positions cover every card in the files, but only this curator's shaders are shown.
-  const shown = shaders.filter(({ card }) => card.tier === TIER)
-  shownIds = new Set(shown.map(({ card }) => card.id))
-  return shown
+  for (const { card } of shaders) blockOf.set(card.id, card.block)
+  return shaders
 }
 
 function getLibrary() {
@@ -85,11 +79,11 @@ function getLibrary() {
 }
 
 function idsWith(wanted: Decision) {
-  return [...decisions].filter(([id, decision]) => decision === wanted && shownIds.has(id)).map(([id]) => id)
+  return [...decisions].filter(([id, decision]) => decision === wanted && blockOf.has(id)).map(([id]) => id)
 }
 
 function countAll(): Counts {
-  return { total: shownIds.size, kept: idsWith('keep').length, rejected: idsWith('reject').length }
+  return { total: blockOf.size, kept: idsWith('keep').length, rejected: idsWith('reject').length }
 }
 
 // ===== MAIN FUNCTIONS =====
@@ -111,8 +105,7 @@ export async function searchShaders(filters: Filters, offset: number, signal: Ab
 
 export async function getShader(id: string) {
   await getLibrary()
-  const position = positions.get(id) ?? -1
-  const file = `library/code-${String(Math.floor(position / shadersPerBlock)).padStart(2, '0')}.json`
+  const file = `library/code-${String(blockOf.get(id) ?? 0).padStart(2, '0')}.json`
   if (!blocks.has(file)) {
     const block = readFile<FullShader[]>(file)
     block.catch(() => blocks.delete(file))
