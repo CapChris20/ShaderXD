@@ -7,10 +7,9 @@ import type { StatusFilter } from '../shaderSearch.ts'
 
 export type { Decision, FullShader, LicenseFamily, PassType, StatusFilter }
 
-/** Hosted build only: may it be sold, or only be given away? */
+/** May it be sold, or only be given away? Each hosted curator shows one of the two. */
 export type Tier = 'paid' | 'free'
 export type Filters = {
-  tier?: Tier
   query: string
   licenses: LicenseFamily[]
   passTypes: PassType[]
@@ -37,6 +36,8 @@ export type SearchPage = { matching: number; items: ShaderCardData[]; counts: Co
 export const PAGE_SIZE = 60
 /** True only in hostedApi.ts, which replaces this file in the hosted build. */
 export const IS_HOSTED: boolean = false
+export const CURATOR_NAME: string = 'Shader curator'
+export const LICENSE_CHOICES: LicenseFamily[] = ['MIT', 'CC0', 'CC BY', 'CC BY-NC-SA', 'Other']
 
 export const textureUrl = (fileName: string) => `/textures/${encodeURIComponent(fileName)}`
 

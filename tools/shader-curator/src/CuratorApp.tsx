@@ -2,8 +2,8 @@
 // Flow: filters → fetch a page → grid loads more on scroll → Y / N saves decisions.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { IS_HOSTED, keepMatching, picksAsJson, saveDecision, searchShaders } from './curatorApi.ts'
-import type { Counts, Decision, Filters, LicenseFamily, PassType, ShaderCardData, StatusFilter, Tier } from './curatorApi.ts'
+import { CURATOR_NAME, IS_HOSTED, LICENSE_CHOICES, keepMatching, picksAsJson, saveDecision, searchShaders } from './curatorApi.ts'
+import type { Counts, Decision, Filters, PassType, ShaderCardData, StatusFilter } from './curatorApi.ts'
 import { ShaderCard } from './ShaderCard.tsx'
 import { ShaderModal } from './ShaderModal.tsx'
 
@@ -12,14 +12,9 @@ import { ShaderModal } from './ShaderModal.tsx'
 const SEARCH_DELAY_MS = 120
 const LOAD_AHEAD = '1200px'
 const PREVIEW_LOAD_AHEAD = 5
-const LICENSES: LicenseFamily[] = ['MIT', 'CC0', 'CC BY', 'CC BY-NC-SA', 'Other']
 const PASS_TYPES: { value: PassType; label: string }[] = [
   { value: 'image', label: 'Single pass' },
   { value: 'multipass', label: 'Multi-pass' },
-]
-const TIERS: { value: Tier; label: string }[] = [
-  { value: 'paid', label: 'Can sell' },
-  { value: 'free', label: 'Free only' },
 ]
 const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -221,7 +216,7 @@ export function CuratorApp() {
     <>
       <header className="sticky top-0 z-10 border-b border-line bg-ink/95 px-5 py-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <h1 className="text-xl font-bold">Shader curator</h1>
+          <h1 className="text-xl font-bold">{CURATOR_NAME}</h1>
           <input
             type="search"
             aria-label="Search shaders"
@@ -236,22 +231,15 @@ export function CuratorApp() {
           </p>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-          {IS_HOSTED && (
-            <div role="group" aria-label="Use" className="flex flex-wrap gap-2">
-              {TIERS.map(({ value, label }) => (
-                <button key={value} type="button" className="pill" aria-pressed={filters.tier === value} onClick={() => change({ tier: filters.tier === value ? undefined : value })}>
-                  {label}
+          {LICENSE_CHOICES.length > 0 && (
+            <div role="group" aria-label="License" className="flex flex-wrap gap-2">
+              {LICENSE_CHOICES.map((family) => (
+                <button key={family} type="button" className="pill" aria-pressed={filters.licenses.includes(family)} onClick={() => change({ licenses: toggle(filters.licenses, family) })}>
+                  {family}
                 </button>
               ))}
             </div>
           )}
-          <div role="group" aria-label="License" className="flex flex-wrap gap-2">
-            {LICENSES.map((family) => (
-              <button key={family} type="button" className="pill" aria-pressed={filters.licenses.includes(family)} onClick={() => change({ licenses: toggle(filters.licenses, family) })}>
-                {family}
-              </button>
-            ))}
-          </div>
           <div role="group" aria-label="Passes" className="flex flex-wrap gap-2">
             {PASS_TYPES.map(({ value, label }) => (
               <button key={value} type="button" className="pill" aria-pressed={filters.passTypes.includes(value)} onClick={() => change({ passTypes: toggle(filters.passTypes, value) })}>
@@ -299,7 +287,7 @@ export function CuratorApp() {
         )}
         {matching === 0 && (
           <p className="py-16 text-center text-muted">
-            No shaders match. <button type="button" className="cursor-pointer text-mint underline" onClick={() => change({ ...NO_FILTERS, tier: undefined })}>Clear search and filters</button>
+            No shaders match. <button type="button" className="cursor-pointer text-mint underline" onClick={() => change(NO_FILTERS)}>Clear search and filters</button>
           </p>
         )}
         <div ref={gridRef} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-4">

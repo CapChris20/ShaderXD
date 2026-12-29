@@ -5,7 +5,7 @@ import { licenseFamily } from '../../../scripts/shader-library/licenses.ts'
 import type { FullShader, ShaderIndexEntry } from '../../../scripts/shader-library/types.ts'
 import { findShaders } from '../shaderSearch.ts'
 import type { SearchableShader } from '../shaderSearch.ts'
-import type { Counts, Decision, Filters, SearchPage, Tier } from './curatorApi.ts'
+import type { Counts, Decision, Filters, LicenseFamily, SearchPage, Tier } from './curatorApi.ts'
 
 export type * from './curatorApi.ts'
 
@@ -13,7 +13,12 @@ export type * from './curatorApi.ts'
 
 export const PAGE_SIZE = 60
 export const IS_HOSTED = true
-const PICKS_KEY = 'shaderxd-picks'
+/** hosted.html says which of the two curators this is. */
+const TIER = document.documentElement.dataset.tier as Tier
+export const CURATOR_NAME = TIER === 'paid' ? 'Paid shaders' : 'Free shaders'
+/** Free shaders all share one license, so there is nothing to choose. */
+export const LICENSE_CHOICES: LicenseFamily[] = TIER === 'paid' ? ['MIT', 'CC0', 'CC BY', 'Other'] : []
+const PICKS_KEY = TIER === 'paid' ? 'shaderxd-picks-paid' : 'shaderxd-picks'
 const BLOCKS_IN_MEMORY = 60
 
 /** Written by scripts/build-hosted-curator.ts. */
@@ -24,6 +29,7 @@ type HostedShader = SearchableShader & { card: HostedCard }
 const blocks = new Map<string, Promise<FullShader[]>>()
 const positions = new Map<string, number>()
 let shadersPerBlock = 1
+let shownIds = new Set<string>()
 let library: Promise<HostedShader[]> | null = null
 const decisions = readPicks()
 
@@ -63,7 +69,10 @@ async function loadLibrary() {
   const files = await Promise.all(manifest.cardFiles.map((file) => readFile<HostedCard[]>(`library/${file}`)))
   const shaders = files.flat().map(toSearchable)
   shaders.forEach((shader, index) => positions.set(shader.card.id, index))
-  return shaders
+  // Positions cover every card in the files, but only this curator's shaders are shown.
+  const shown = shaders.filter(({ card }) => card.tier === TIER)
+  shownIds = new Set(shown.map(({ card }) => card.id))
+  return shown
 }
 
 function getLibrary() {
@@ -75,14 +84,12 @@ function getLibrary() {
   return library
 }
 
-function countAll(total: number): Counts {
-  const kept = [...decisions.values()].filter((decision) => decision === 'keep').length
-  return { total, kept, rejected: decisions.size - kept }
+function idsWith(wanted: Decision) {
+  return [...decisions].filter(([id, decision]) => decision === wanted && shownIds.has(id)).map(([id]) => id)
 }
 
-function findMatches(shaders: HostedShader[], filters: Filters) {
-  const inTier = filters.tier ? shaders.filter(({ card }) => card.tier === filters.tier) : shaders
-  return findShaders(inTier, filters, decisions) as HostedShader[]
+function countAll(): Counts {
+  return { total: shownIds.size, kept: idsWith('keep').length, rejected: idsWith('reject').length }
 }
 
 // ===== MAIN FUNCTIONS =====
@@ -92,14 +99,14 @@ export const textureUrl = (fileName: string) => `textures/${encodeURIComponent(f
 export async function searchShaders(filters: Filters, offset: number, signal: AbortSignal): Promise<SearchPage> {
   const shaders = await getLibrary()
   signal.throwIfAborted()
-  const matches = findMatches(shaders, filters)
+  const matches = findShaders(shaders, filters, decisions) as HostedShader[]
   const items = matches.slice(offset, offset + PAGE_SIZE).map(({ card }) => ({
     ...card,
     isIncomplete: false,
     hasImage: false,
     decision: decisions.get(card.id) ?? null,
   }))
-  return { matching: matches.length, items, counts: countAll(shaders.length) }
+  return { matching: matches.length, items, counts: countAll() }
 }
 
 export async function getShader(id: string) {
@@ -123,12 +130,12 @@ export async function saveDecision(ids: string[], decision: Decision | null) {
     else decisions.set(id, decision)
   }
   savePicks()
-  return { counts: countAll(positions.size) }
+  return { counts: countAll() }
 }
 
 export async function keepMatching(filters: Filters) {
   // Shaders already rejected by hand stay rejected.
-  const matches = findMatches(await getLibrary(), filters)
+  const matches = findShaders(await getLibrary(), filters, decisions)
   const added = matches.map(({ entry }) => entry.id).filter((id) => !decisions.has(id))
   const { counts } = await saveDecision(added, 'keep')
   return { added, counts }
@@ -136,6 +143,5 @@ export async function keepMatching(filters: Filters) {
 
 /** Same shape as selected-shaders.json, so the PostgreSQL export can read it. */
 export function picksAsJson() {
-  const idsOf = (wanted: Decision) => [...decisions].filter(([, decision]) => decision === wanted).map(([id]) => id)
-  return JSON.stringify({ selected: idsOf('keep'), rejected: idsOf('reject') }, null, 2)
+  return JSON.stringify({ selected: idsWith('keep'), rejected: idsWith('reject') }, null, 2)
 }
