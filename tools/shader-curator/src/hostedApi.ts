@@ -5,7 +5,7 @@ import { licenseFamily } from '../../../scripts/shader-library/licenses.ts'
 import type { FullShader, ShaderIndexEntry } from '../../../scripts/shader-library/types.ts'
 import { findShaders } from '../shaderSearch.ts'
 import type { SearchableShader } from '../shaderSearch.ts'
-import type { Counts, Decision, Filters, SearchPage } from './curatorApi.ts'
+import type { Counts, Decision, Filters, SearchPage, Tier } from './curatorApi.ts'
 
 export type * from './curatorApi.ts'
 
@@ -17,7 +17,7 @@ const PICKS_KEY = 'shaderxd-picks'
 const BLOCKS_IN_MEMORY = 60
 
 /** Written by scripts/build-hosted-curator.ts. */
-export type HostedCard = Pick<ShaderIndexEntry, 'id' | 'title' | 'author' | 'license' | 'likes' | 'passType' | 'externalInputs' | 'tags'> & { caption: string }
+export type HostedCard = Pick<ShaderIndexEntry, 'id' | 'title' | 'author' | 'license' | 'likes' | 'passType' | 'externalInputs' | 'tags'> & { caption: string; tier: Tier }
 export type HostedManifest = { cardFiles: string[]; shadersPerBlock: number }
 type HostedShader = SearchableShader & { card: HostedCard }
 
@@ -80,6 +80,11 @@ function countAll(total: number): Counts {
   return { total, kept, rejected: decisions.size - kept }
 }
 
+function findMatches(shaders: HostedShader[], filters: Filters) {
+  const inTier = filters.tier ? shaders.filter(({ card }) => card.tier === filters.tier) : shaders
+  return findShaders(inTier, filters, decisions) as HostedShader[]
+}
+
 // ===== MAIN FUNCTIONS =====
 
 export const textureUrl = (fileName: string) => `textures/${encodeURIComponent(fileName)}`
@@ -87,7 +92,7 @@ export const textureUrl = (fileName: string) => `textures/${encodeURIComponent(f
 export async function searchShaders(filters: Filters, offset: number, signal: AbortSignal): Promise<SearchPage> {
   const shaders = await getLibrary()
   signal.throwIfAborted()
-  const matches = findShaders(shaders, filters, decisions) as HostedShader[]
+  const matches = findMatches(shaders, filters)
   const items = matches.slice(offset, offset + PAGE_SIZE).map(({ card }) => ({
     ...card,
     isIncomplete: false,
@@ -123,7 +128,7 @@ export async function saveDecision(ids: string[], decision: Decision | null) {
 
 export async function keepMatching(filters: Filters) {
   // Shaders already rejected by hand stay rejected.
-  const matches = findShaders(await getLibrary(), filters, decisions)
+  const matches = findMatches(await getLibrary(), filters)
   const added = matches.map(({ entry }) => entry.id).filter((id) => !decisions.has(id))
   const { counts } = await saveDecision(added, 'keep')
   return { added, counts }

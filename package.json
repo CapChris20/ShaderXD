@@ -8,6 +8,7 @@
     "shaders:download": "node scripts/download-shadertoy.ts",
     "shaders:index": "node scripts/index-local-shaders.ts",
     "curator": "node tools/shader-curator/server.ts",
+    "shaders:rank": "node scripts/rank-shaders.ts",
     "curator:hosted": "node scripts/build-hosted-curator.ts",
     "shaders:export": "node scripts/export-selected-to-pg.ts",
     "typecheck": "tsc --noEmit",

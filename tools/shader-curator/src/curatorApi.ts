@@ -7,7 +7,10 @@ import type { StatusFilter } from '../shaderSearch.ts'
 
 export type { Decision, FullShader, LicenseFamily, PassType, StatusFilter }
 
+/** Hosted build only: may it be sold, or only be given away? */
+export type Tier = 'paid' | 'free'
 export type Filters = {
+  tier?: Tier
   query: string
   licenses: LicenseFamily[]
   passTypes: PassType[]
@@ -26,6 +29,7 @@ export type ShaderCardData = {
   externalInputs: string[]
   isIncomplete: boolean
   hasImage: boolean
+  tier?: Tier
   decision: Decision | null
 }
 export type SearchPage = { matching: number; items: ShaderCardData[]; counts: Counts }

@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { IS_HOSTED, keepMatching, picksAsJson, saveDecision, searchShaders } from './curatorApi.ts'
-import type { Counts, Decision, Filters, LicenseFamily, PassType, ShaderCardData, StatusFilter } from './curatorApi.ts'
+import type { Counts, Decision, Filters, LicenseFamily, PassType, ShaderCardData, StatusFilter, Tier } from './curatorApi.ts'
 import { ShaderCard } from './ShaderCard.tsx'
 import { ShaderModal } from './ShaderModal.tsx'
 
@@ -16,6 +16,10 @@ const LICENSES: LicenseFamily[] = ['MIT', 'CC0', 'CC BY', 'CC BY-NC-SA', 'Other'
 const PASS_TYPES: { value: PassType; label: string }[] = [
   { value: 'image', label: 'Single pass' },
   { value: 'multipass', label: 'Multi-pass' },
+]
+const TIERS: { value: Tier; label: string }[] = [
+  { value: 'paid', label: 'Can sell' },
+  { value: 'free', label: 'Free only' },
 ]
 const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -232,6 +236,15 @@ export function CuratorApp() {
           </p>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+          {IS_HOSTED && (
+            <div role="group" aria-label="Use" className="flex flex-wrap gap-2">
+              {TIERS.map(({ value, label }) => (
+                <button key={value} type="button" className="pill" aria-pressed={filters.tier === value} onClick={() => change({ tier: filters.tier === value ? undefined : value })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <div role="group" aria-label="License" className="flex flex-wrap gap-2">
             {LICENSES.map((family) => (
               <button key={family} type="button" className="pill" aria-pressed={filters.licenses.includes(family)} onClick={() => change({ licenses: toggle(filters.licenses, family) })}>
@@ -286,7 +299,7 @@ export function CuratorApp() {
         )}
         {matching === 0 && (
           <p className="py-16 text-center text-muted">
-            No shaders match. <button type="button" className="cursor-pointer text-mint underline" onClick={() => change(NO_FILTERS)}>Clear search and filters</button>
+            No shaders match. <button type="button" className="cursor-pointer text-mint underline" onClick={() => change({ ...NO_FILTERS, tier: undefined })}>Clear search and filters</button>
           </p>
         )}
         <div ref={gridRef} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-4">

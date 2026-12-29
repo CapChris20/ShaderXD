@@ -1,34 +1,30 @@
 // Builds a version of the curator that needs no server, in data/hosted-curator.
-// Flow: pick popular shaders that run fully → write card and code files → build the page.
-// Usage: node scripts/build-hosted-curator.ts [--count 10000]
+// Flow: read the ranking from rank-shaders.ts → write card and code files → build the page.
+// Usage: npm run shaders:rank, then npm run curator:hosted
 
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { parseArgs } from 'node:util'
 import { build } from 'vite'
 import type { HostedCard, HostedManifest } from '../tools/shader-curator/src/hostedApi.ts'
 import { loadFullShader, readIndex } from './shader-library/indexFile.ts'
-import { CODE_FILE, INDEX_FILE, PROJECT_ROOT, TEXTURE_DIR } from './shader-library/projectPaths.ts'
+import { CODE_FILE, INDEX_FILE, PROJECT_ROOT, TEXTURE_DIR, TIERS_FILE } from './shader-library/projectPaths.ts'
+import type { ShaderTiers } from './shader-library/tiers.ts'
 import type { ShaderIndexEntry } from './shader-library/types.ts'
 
 // ===== NAMED CONSTANTS =====
 
 const OUTPUT_DIR = path.join(PROJECT_ROOT, 'data/hosted-curator')
 const APP_DIR = path.join(PROJECT_ROOT, 'tools/shader-curator')
-const SHADERS_PER_BLOCK = 100
+const SHADERS_PER_BLOCK = 150
 const CARDS_PER_FILE = 5000
 const CAPTION_LENGTH = 400
 
 // ===== HELPER FUNCTIONS =====
 
-function runsFully(entry: ShaderIndexEntry) {
-  return entry.compiles === true && !entry.isIncomplete && entry.externalInputs.every((type) => type === 'texture')
-}
-
-function toCard(entry: ShaderIndexEntry): HostedCard {
+function toCard(entry: ShaderIndexEntry, tier: HostedCard['tier']): HostedCard {
   const { id, title, author, license, likes, passType, externalInputs, tags, captions } = entry
   const caption = (captions.detailed || captions.instruction || entry.description).slice(0, CAPTION_LENGTH)
-  return { id, title, author, license, likes, passType, externalInputs, tags, caption }
+  return { id, title, author, license, likes, passType, externalInputs, tags, caption, tier }
 }
 
 /** One record per line keeps the files readable. */
@@ -43,9 +39,12 @@ function* inGroups<T>(list: T[], size: number) {
 // ===== MAIN FUNCTION =====
 
 async function main() {
-  // 1. Pick the most liked shaders that run without outside media.
-  const { values } = parseArgs({ options: { count: { type: 'string', default: '10000' } } })
-  const shaders = (await readIndex(INDEX_FILE)).filter(runsFully).sort((a, b) => b.likes - a.likes).slice(0, Number(values.count))
+  // 1. Take the ranked shaders, best first.
+  if (!existsSync(TIERS_FILE)) throw new Error('No ranking yet. Run: npm run shaders:rank')
+  const tiers = JSON.parse(readFileSync(TIERS_FILE, 'utf8')) as ShaderTiers
+  const paidIds = new Set(tiers.paid.map(({ id }) => id))
+  const byId = new Map((await readIndex(INDEX_FILE)).map((entry) => [entry.id, entry]))
+  const shaders = [...tiers.paid, ...tiers.free].sort((a, b) => b.score - a.score).map(({ id }) => byId.get(id)!)
 
   // 2. Write cards for searching and code in blocks.
   rmSync(OUTPUT_DIR, { recursive: true, force: true })
@@ -53,7 +52,7 @@ async function main() {
   const cardFiles: string[] = []
   for (const group of inGroups(shaders, CARDS_PER_FILE)) {
     cardFiles.push(`cards-${cardFiles.length}.json`)
-    writeRecords(cardFiles.at(-1)!, group.map(toCard))
+    writeRecords(cardFiles.at(-1)!, group.map((entry) => toCard(entry, paidIds.has(entry.id) ? 'paid' : 'free')))
   }
   let blockNumber = 0
   for (const group of inGroups(shaders, SHADERS_PER_BLOCK)) {

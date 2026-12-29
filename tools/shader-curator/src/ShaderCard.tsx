@@ -68,6 +68,7 @@ export const ShaderCard = memo(function ShaderCard({ shader, index, onOpen, onFo
           <b className="block truncate text-base">{shader.title}</b>
           <span className="block truncate text-sm text-muted">{shader.author || 'Unknown author'}, {shader.likes.toLocaleString()} likes</span>
           <span className="mt-2 flex flex-wrap gap-2 font-mono text-xs">
+            {shader.tier && <span className={`rounded px-2 py-0.5 ${shader.tier === 'paid' ? 'bg-keep text-ink' : 'bg-white/10'}`}>{shader.tier === 'paid' ? 'Can sell' : 'Free only'}</span>}
             <span className="rounded bg-white/10 px-2 py-0.5">{shader.license}</span>
             {shader.passType === 'multipass' && <span className="rounded bg-white/10 px-2 py-0.5">multi-pass</span>}
           </span>

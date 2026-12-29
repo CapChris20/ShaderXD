@@ -23,6 +23,7 @@ type RawAsset = { ctype?: string; src?: string; bundled?: string }
 type RawInfo = { id?: string; name?: string; username?: string; description?: string; tags?: string[]; likes?: number; viewed?: number }
 
 export type RawMeta = {
+  parent_id?: string | null
   shader_id?: string
   id?: string
   name?: string
@@ -37,7 +38,7 @@ export type RawMeta = {
   renders?: string[]
   passes?: RawPass[]
   external_assets?: RawAsset[]
-  render?: { status?: string; compiled?: boolean; grid?: { file: string; nonblack_frac?: number }[] } | null
+  render?: { status?: string; render_seconds?: number; compiled?: boolean; grid?: { file: string; nonblack_frac?: number }[] } | null
 }
 
 export type RawSample = {

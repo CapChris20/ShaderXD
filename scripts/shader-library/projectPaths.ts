@@ -11,6 +11,7 @@ export const INDEX_FILE = path.join(PROJECT_ROOT, 'shader-index.json')
 export const CODE_FILE = path.join(PROJECT_ROOT, 'data/shader-code.jsonl')
 /** Shadertoy's stock image textures. A handful of files that thousands of shaders share. */
 export const TEXTURE_DIR = path.join(PROJECT_ROOT, 'data/textures')
+export const TIERS_FILE = path.join(PROJECT_ROOT, 'data/shader-tiers.json')
 export const SELECTED_FILE = path.join(PROJECT_ROOT, 'selected-shaders.json')
 
 /** Reads .env when there is one. Variables already set in the shell win. */
