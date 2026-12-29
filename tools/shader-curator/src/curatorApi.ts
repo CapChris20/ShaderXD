@@ -31,6 +31,13 @@ export type ShaderCardData = {
 export type SearchPage = { matching: number; items: ShaderCardData[]; counts: Counts }
 
 export const PAGE_SIZE = 60
+/** True only in hostedApi.ts, which replaces this file in the hosted build. */
+export const IS_HOSTED: boolean = false
+
+export const textureUrl = (fileName: string) => `/textures/${encodeURIComponent(fileName)}`
+
+/** The local server already saves selected-shaders.json. */
+export const picksAsJson = () => ''
 
 async function readJson<T>(response: Response): Promise<T> {
   if (response.ok) return (await response.json()) as T

@@ -2,7 +2,7 @@
 // Flow: filters → fetch a page → grid loads more on scroll → Y / N saves decisions.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { keepMatching, saveDecision, searchShaders } from './curatorApi.ts'
+import { IS_HOSTED, keepMatching, picksAsJson, saveDecision, searchShaders } from './curatorApi.ts'
 import type { Counts, Decision, Filters, LicenseFamily, PassType, ShaderCardData, StatusFilter } from './curatorApi.ts'
 import { ShaderCard } from './ShaderCard.tsx'
 import { ShaderModal } from './ShaderModal.tsx'
@@ -48,6 +48,7 @@ export function CuratorApp() {
   const [counts, setCounts] = useState<Counts>({ total: 0, kept: 0, rejected: 0 })
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const [justKept, setJustKept] = useState<string[]>([])
+  const [hasCopied, setHasCopied] = useState(false)
   const [problem, setProblem] = useState('')
   const [reloadNumber, setReloadNumber] = useState(0)
 
@@ -57,7 +58,7 @@ export function CuratorApp() {
   const itemsRef = useRef(items)
   useEffect(() => { itemsRef.current = items }, [items])
   const showProblem = useCallback((error: Error) => {
-    if (error.name !== 'AbortError') setProblem(`${error.message}. Is the curator still running in the terminal?`)
+    if (error.name !== 'AbortError') setProblem(IS_HOSTED ? error.message : `${error.message}. Is the curator still running in the terminal?`)
   }, [])
 
   // First page, whenever the filters change.
@@ -113,6 +114,7 @@ export function CuratorApp() {
   }, [items, loadedMatching, hasMore, isPreviewNearEnd, showProblem])
 
   const applyDecision = useCallback((ids: string[], decision: Decision | null) => {
+    setHasCopied(false)
     const changed = new Set(ids)
     setItems((shown) => shown.map((item) => (changed.has(item.id) ? { ...item, decision } : item)))
   }, [])
@@ -200,6 +202,10 @@ export function CuratorApp() {
     }
   }
 
+  function copyPicks() {
+    navigator.clipboard.writeText(picksAsJson()).then(() => setHasCopied(true), () => setProblem('The browser did not allow copying'))
+  }
+
   const change = (part: Partial<Filters>) => {
     setJustKept([])
     setFilters((current) => ({ ...current, ...part }))
@@ -239,9 +245,11 @@ export function CuratorApp() {
                 {label}
               </button>
             ))}
-            <button type="button" className="pill" aria-pressed={filters.runsHere} onClick={() => change({ runsHere: !filters.runsHere })}>
-              Runs fully here
-            </button>
+            {!IS_HOSTED && (
+              <button type="button" className="pill" aria-pressed={filters.runsHere} onClick={() => change({ runsHere: !filters.runsHere })}>
+                Runs fully here
+              </button>
+            )}
           </div>
           <div role="group" aria-label="Decision" className="flex flex-wrap gap-2">
             {STATUSES.map(({ value, label }) => (
@@ -262,6 +270,11 @@ export function CuratorApp() {
               <p role="status" className="text-sm">
                 Kept {justKept.length.toLocaleString()} more. <button type="button" className="cursor-pointer text-mint underline" onClick={undoKeepAll}>Undo</button>
               </p>
+            )}
+            {IS_HOSTED && (
+              <button type="button" className="button" disabled={counts.kept + counts.rejected === 0} onClick={copyPicks}>
+                {hasCopied ? 'Copied' : 'Copy my picks'}
+              </button>
             )}
             <button type="button" className="button" disabled={!matching} onClick={keepAllMatching}>Select all matching</button>
           </div>

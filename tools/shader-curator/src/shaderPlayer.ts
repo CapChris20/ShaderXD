@@ -2,6 +2,7 @@
 // Flow: load() compiles every pass → drawFrame() runs buffers, then the Image pass.
 // Used by: the thumbnail painter and the live preview.
 
+import { textureUrl } from './curatorApi.ts'
 import type { FullShader } from './curatorApi.ts'
 
 // ===== NAMED CONSTANTS =====
@@ -247,7 +248,7 @@ export class ShaderPlayer {
   private async loadImage(input: Input, loadNumber: number) {
     if (this.images.has(input.src)) return true
     const fileName = input.src.split('/').pop() ?? ''
-    const response = await fetch(`/textures/${encodeURIComponent(fileName)}`).catch(() => null)
+    const response = await fetch(textureUrl(fileName)).catch(() => null)
     if (!response?.ok) return false
     const bitmap = await createImageBitmap(await response.blob(), { imageOrientation: input.vflip ? 'flipY' : 'none', premultiplyAlpha: 'none' }).catch(() => null)
     if (!bitmap || loadNumber !== this.loadCount) return false
