@@ -1,0 +1,36 @@
+{
+  "name": "shaderxd-library",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "shaders:download": "node scripts/download-shadertoy.ts",
+    "shaders:index": "node scripts/index-local-shaders.ts",
+    "curator": "node tools/shader-curator/server.ts",
+    "shaders:export": "node scripts/export-selected-to-pg.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"scripts/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@fontsource/bricolage-grotesque": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "^6.1.2",
+    "express": "5.3.0",
+    "hyparquet": "1.35.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "vite": "^8.3.4"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "^24.19.2",
+    "@types/pg": "8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

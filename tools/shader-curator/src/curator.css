@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+
+/* Same palette and fonts as app/src/website/site.css. */
+@theme {
+  --color-ink: #0a0a0f;
+  --color-surface: #141419;
+  --color-line: rgb(255 255 255 / 0.12);
+  --color-bone: #f5f2fa;
+  --color-muted: rgb(255 255 255 / 0.62);
+  --color-pink: #ff6b9d;
+  --color-ember: #f97316;
+  --color-mint: #06b6d4;
+  --color-keep: #34d399;
+  --color-cta: #be185d;
+  --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+:root { color-scheme: dark; }
+body { background: var(--color-ink); color: var(--color-bone); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--color-mint); outline-offset: 2px; }
+
+@layer components {
+  .pill {
+    @apply inline-flex min-h-10 cursor-pointer items-center rounded-full border border-line px-4 text-sm hover:border-mint;
+  }
+  .pill[aria-pressed='true'] { @apply border-cta bg-cta text-white; }
+  .button {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border border-line px-4 text-sm font-bold hover:border-mint disabled:cursor-default disabled:opacity-50;
+  }
+  .button-keep { @apply border-keep/50 text-keep; }
+  .button-keep[aria-pressed='true'] { @apply border-keep bg-keep text-ink; }
+  .button-reject[aria-pressed='true'] { @apply border-bone bg-bone text-ink; }
+  /* Cards far off screen cost nothing to lay out. */
+  .shader-card { content-visibility: auto; contain-intrinsic-size: auto 290px; }
+}

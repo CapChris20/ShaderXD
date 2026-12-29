@@ -18,3 +18,9 @@ npm-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+# Shader library tooling
+/node_modules/
+/data/
+/shader-index.json
+.env
