@@ -32,6 +32,10 @@ const SHOWPIECE_WORDS = /\b(glow\w*|neon|iridescent|holographic|metallic|chrome|
 const LESSON_LABELS = /\b(distance\w*|2d ?sdf|bezier|intersect\w*|basic|simple|study|practice|learning|raycast\w*|dda|curvature|quaternions?|projection|bilinear|grid \(box)\b/gi
 /** Paid shaders removed after looking at them: plain, technical, or showing logos, characters or real people. */
 const REJECTED_FILE = path.join(import.meta.dirname, 'shader-library/rejectedByEye.json')
+/** Paid shaders kept after looking at them, though their words or few likes would have dropped them. */
+const APPROVED_FILE = path.join(import.meta.dirname, 'shader-library/approvedByEye.json')
+/** The license in the code only covers a function borrowed from someone else, or none could be found. */
+const BORROWED_LICENSES_FILE = path.join(import.meta.dirname, 'shader-library/borrowedLicenses.json')
 /** Never wanted, however popular. "Fractal noise" only means clouds or smoke, so it may stay. */
 const FRACTAL_WORDS = /fractal(?!\w*[ -](noise|brownian|clouds?))|mandel\w*|\bjulia\b|sierpi\w*|menger|apol{1,2}on?ian|kleinian|k?ifs\b|kali ?set|\bkoch\b|hilbert|l-system|buddhabrot|burning ship|newton[- ]raphson|recursive(ly)? (sub|geometr|pattern|structure)\w*/i
 const MATH_WORDS = /\bmath\w*|equations?\b|formula|theorem|\b(co)?sine\b|trigonometr\w*|complex (number|plane|function)\w*|hyperbolic|poincar\w*|m(o|ö|oe)bius|quaternion\w*|\bconic\w*|penrose|tesseract|hypercube|\b4d\b|cellular automat\w*|game of life|geodesic|tessellat\w*|polyhedr\w*|polytope|spherical harmonic\w*|fourier|\bfft\b|algorithm\w*|coordinate (system|grid|ax[ei]s)|number line|vector field|attractor|lissajous|spirograph|topolog\w*|\bplot\w*|\bgraph(s|ing|ed)?\b|diagram\w*|visuali[sz]ation of|demonstrat\w*|side[- ]by[- ]side|split[- ]screen|compar(es|ing|ison)|debug\w*|technical/i
@@ -42,6 +46,10 @@ const NOT_COMMERCIAL_WORDS = /non[- ]?commercial|by-nc|all rights reserved/i
 type Measurements = { visibleShare: number; renderSeconds: number; bytesPerImage: number; parentId: string }
 
 // ===== HELPER FUNCTIONS =====
+
+function readIds(file: string) {
+  return JSON.parse(readFileSync(file, 'utf8')) as string[]
+}
 
 async function readMeasurements() {
   const measurements = new Map<string, Measurements>()
@@ -105,7 +113,8 @@ async function main() {
   // 1. Read what is known about every shader.
   const [entries, measurements, restrictedCode] = await Promise.all([readIndex(INDEX_FILE), readMeasurements(), findRestrictedCode()])
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
-  const rejected = new Set(JSON.parse(readFileSync(REJECTED_FILE, 'utf8')) as string[])
+  const rejected = new Set([...readIds(REJECTED_FILE), ...readIds(BORROWED_LICENSES_FILE)])
+  const approved = new Set(readIds(APPROVED_FILE))
 
   // 2. A copy of a non-commercial shader cannot be sold, whatever its own label says.
   function canBeSold(entry: ShaderIndexEntry) {
@@ -119,8 +128,8 @@ async function main() {
 
   // 3. Score and split.
   const tiers: ShaderTiers = { paid: [], free: [] }
-  const drawable = entries.filter((entry) => looksUsable(entry, measurements.get(entry.id)))
-  const usable = drawable.filter((entry) => !isMathOrFractal(entry))
+  const drawable = entries.filter((entry) => measurements.has(entry.id) && (approved.has(entry.id) || looksUsable(entry, measurements.get(entry.id))))
+  const usable = drawable.filter((entry) => approved.has(entry.id) || !isMathOrFractal(entry))
   let copies = 0
   for (const entry of usable) {
     const score = Math.round(scoreOf(entry, measurements.get(entry.id)!) * 100) / 100
@@ -129,7 +138,7 @@ async function main() {
     // Free needs a clear license too; unclear ones are left out.
     // A shader's license does not cover the stock photos it shows, so paid ones may use none.
     const usesPictures = entry.externalInputs.length > 0
-    if (isSellable && !usesPictures && score >= PAID_MINIMUM_SCORE) tiers.paid.push({ id: entry.id, score })
+    if (isSellable && !usesPictures && (approved.has(entry.id) || score >= PAID_MINIMUM_SCORE)) tiers.paid.push({ id: entry.id, score })
     else if (!isSellable && entry.license.startsWith('CC-BY-NC-SA') && score >= FREE_MINIMUM_SCORE) tiers.free.push({ id: entry.id, score })
   }
   tiers.paid.sort((a, b) => b.score - a.score)
